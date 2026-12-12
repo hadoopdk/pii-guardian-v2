@@ -110,14 +110,18 @@
       </div>
       <div class="pii-banner-details" style="display:none;">
         <div class="pii-findings-list"></div>
+        <button class="pii-btn-dismiss-bottom">✕ Close Alert</button>
       </div>
     `;
     document.body.appendChild(banner);
 
-    banner.querySelector(".pii-btn-dismiss").addEventListener("click", () => {
+    const dismissBanner = () => {
       banner.classList.remove("pii-banner-visible");
+      banner.querySelector(".pii-banner-details").style.display = "none";
       dismissedUntil = Date.now() + 5 * 60 * 1000;
-    });
+    };
+    banner.querySelector(".pii-btn-dismiss").addEventListener("click", dismissBanner);
+    banner.querySelector(".pii-btn-dismiss-bottom").addEventListener("click", dismissBanner);
     banner.querySelector(".pii-btn-details").addEventListener("click", () => {
       const details = banner.querySelector(".pii-banner-details");
       details.style.display = details.style.display === "none" ? "block" : "none";
@@ -229,6 +233,8 @@
 
     closeReviewPanel();
     warningBanner.classList.remove("pii-banner-visible");
+    warningBanner.querySelector(".pii-banner-details").style.display = "none";
+    dismissedUntil = Date.now() + 5 * 60 * 1000;
 
     showAnonymizedNotice(Object.keys(mapToStore).length);
     pendingAnonymization = null;
@@ -288,6 +294,8 @@
         chrome.storage.local.set({ placeholderMaps: data.placeholderMaps });
       });
       warningBanner.classList.remove("pii-banner-visible");
+      warningBanner.querySelector(".pii-banner-details").style.display = "none";
+      dismissedUntil = Date.now() + 5 * 60 * 1000;
       showAnonymizedNotice(result.findings.length);
     } else {
       showReviewPanel(text, result.text, result.findings, result.placeholderMap, input);
