@@ -355,7 +355,10 @@
     if (!isMonitoring) return;
 
     const text = getInputText(el);
-    if (!text || text.length < 3) return;
+    if (!text || text.length < 3) {
+      if (warningBanner) warningBanner.classList.remove("pii-banner-visible");
+      return;
+    }
 
     let findings = PIIDetector.detect(text);
     findings = findings.filter((f) => settings.enabledTypes?.includes(f.type));
@@ -363,6 +366,8 @@
     if (findings.length > 0) {
       showWarning(findings);
       storePIIFindings(findings);
+    } else if (warningBanner) {
+      warningBanner.classList.remove("pii-banner-visible");
     }
   }
 
