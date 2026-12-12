@@ -71,24 +71,24 @@
   padding: 4px 8px;
 }
 
-.pii-risk-low {
-  background: linear-gradient(135deg, #2d6a4f, #40916c);
-  color: #fff;
+#pii-guardian-banner.pii-risk-low {
+  background: linear-gradient(135deg, #2d6a4f, #40916c) !important;
+  color: #fff !important;
 }
 
-.pii-risk-medium {
-  background: linear-gradient(135deg, #e76f51, #f4a261);
-  color: #fff;
+#pii-guardian-banner.pii-risk-medium {
+  background: linear-gradient(135deg, #e76f51, #f4a261) !important;
+  color: #fff !important;
 }
 
-.pii-risk-high {
-  background: linear-gradient(135deg, #d62828, #f77f00);
-  color: #fff;
+#pii-guardian-banner.pii-risk-high {
+  background: linear-gradient(135deg, #d62828, #f77f00) !important;
+  color: #fff !important;
 }
 
-.pii-risk-critical {
-  background: linear-gradient(135deg, #6a040f, #d00000);
-  color: #fff;
+#pii-guardian-banner.pii-risk-critical {
+  background: linear-gradient(135deg, #6a040f, #d00000) !important;
+  color: #fff !important;
   animation: pii-pulse 1.5s infinite;
 }
 

@@ -59,6 +59,7 @@
   let currentPlaceholderMap = {};
   let allPlaceholderMaps = {};
   let ignoredValues = new Set();
+  let dismissedUntil = 0;
 
   function getSiteConfig() {
     const host = window.location.hostname.replace("www.", "");
@@ -115,6 +116,7 @@
 
     banner.querySelector(".pii-btn-dismiss").addEventListener("click", () => {
       banner.classList.remove("pii-banner-visible");
+      dismissedUntil = Date.now() + 5 * 60 * 1000;
     });
     banner.querySelector(".pii-btn-details").addEventListener("click", () => {
       const details = banner.querySelector(".pii-banner-details");
@@ -294,6 +296,7 @@
 
   function showWarning(findings) {
     if (!settings.showWarnings || !warningBanner) return;
+    if (Date.now() < dismissedUntil) return;
 
     const risk = PIIDetector.getOverallRisk(findings);
     const msgEl = warningBanner.querySelector(".pii-banner-message");
