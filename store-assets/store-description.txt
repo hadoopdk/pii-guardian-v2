@@ -1,0 +1,41 @@
+====================================
+CHROME WEB STORE - UPDATED DESCRIPTION
+(keyword spam removed)
+====================================
+
+SHORT DESCRIPTION (for manifest/store):
+Monitor and protect your personal information shared with AI chatbots. Detects PII in real-time and helps you anonymize it.
+
+------------------------------------
+
+DETAILED DESCRIPTION (paste into store listing):
+
+Protect your personal information when using AI chatbots.
+
+PII Guardian monitors what you type and warns you before you accidentally share sensitive data like email addresses, phone numbers, credit card numbers, or social security numbers.
+
+KEY FEATURES:
+
+• Real-time PII Detection — Automatically scans your input as you type and highlights sensitive information.
+
+• One-click Anonymization — Replace personal data with smart placeholders like [EMAIL_1] or [PHONE_1]. The AI gets the context it needs without seeing your real data.
+
+• Response Monitoring — Scans AI responses to check if any personal information appears in the output.
+
+• Privacy Dashboard — View a summary of detected PII across your sessions with risk scoring.
+
+• False Positive Control — Mark detected items as "Not PII" to reduce unnecessary alerts.
+
+• Customizable Settings — Adjust sensitivity levels, enable auto-anonymize, and configure which types of PII to detect.
+
+HOW IT WORKS:
+
+1. Install the extension and visit any supported AI chatbot.
+2. Start typing as you normally would.
+3. If personal information is detected, a warning banner appears.
+4. Click "Anonymize" to replace sensitive data with placeholders, or dismiss the alert.
+5. Your data stays private — all processing happens locally in your browser.
+
+PRIVACY FIRST:
+
+All detection and anonymization happens entirely in your browser. No data is collected, transmitted, or shared with any server. See our privacy policy for details.

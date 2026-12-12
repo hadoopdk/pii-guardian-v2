@@ -37,21 +37,11 @@ The extension requests the following permissions:
 | **storage** | Persist user preferences, placeholder mappings, and detection history locally. |
 | **alarms** | Manage timed dismissal of warning notifications. |
 | **notifications** | Alert users when PII is detected in their input. |
-| **Host permissions** | Run content scripts on supported AI chatbot sites only (ChatGPT, Claude, Gemini, Copilot, Poe, Perplexity, HuggingChat). |
+| **Host permissions** | Run content scripts on supported AI chatbot sites to scan input and display warnings. |
 
 ## Supported Sites
 
-The extension only runs on the following AI chatbot websites:
-
-- ChatGPT (chatgpt.com, chat.openai.com)
-- Claude (claude.ai)
-- Google Gemini (gemini.google.com)
-- Microsoft Copilot (copilot.microsoft.com)
-- Poe (poe.com)
-- Perplexity (perplexity.ai)
-- HuggingChat (huggingface.co/chat)
-
-The extension does not activate on any other websites.
+The extension only runs on popular AI chatbot websites. It does not activate on any other websites. The full list of supported sites is defined in `manifest.json`.
 
 ## Third-Party Services
 
