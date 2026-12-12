@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PII Guardian</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      width: 400px;
+      height: 480px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0a0e17;
+      color: #e0e6f0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Compact Header ── */
+    .header {
+      background: linear-gradient(135deg, #1a1f36, #2d1b69);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .header h1 {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header .shield { font-size: 20px; }
+
+    .toggle-switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      background: #374151;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.3s;
+      flex-shrink: 0;
+    }
+
+    .toggle-switch.active { background: #10b981; }
+
+    .toggle-switch::after {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      background: #fff;
+      border-radius: 50%;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.3s;
+    }
+
+    .toggle-switch.active::after { transform: translateX(16px); }
+
+    /* ── Risk + Stats combined row ── */
+    .dashboard-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      background: #111827;
+      border-bottom: 1px solid #1f2937;
+      flex-shrink: 0;
+    }
+
+    .risk-compact { flex: 1; min-width: 0; }
+
+    .risk-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .risk-top span { font-size: 11px; color: #9ca3af; }
+
+    .risk-bar-container {
+      height: 6px;
+      background: #1f2937;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .risk-bar {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.6s ease-out;
+    }
+
+    .risk-safe { background: #10b981; }
+    .risk-low { background: #34d399; }
+    .risk-medium { background: #f59e0b; }
+    .risk-high { background: #f97316; }
+    .risk-critical { background: #ef4444; }
+
+    .stats-row { display: flex; gap: 6px; flex-shrink: 0; }
+
+    .stat-pill {
+      background: #1a2235;
+      border-radius: 6px;
+      padding: 4px 10px;
+      text-align: center;
+      border: 1px solid #1f2937;
+      min-width: 52px;
+    }
+
+    .stat-number {
+      font-size: 16px;
+      font-weight: 700;
+      color: #60a5fa;
+      line-height: 1.2;
+    }
+
+    .stat-label {
+      font-size: 9px;
+      color: #6b7280;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid #1f2937;
+      flex-shrink: 0;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 8px 4px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: #6b7280;
+      cursor: pointer;
+      border: none;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+      background: none;
+    }
+
+    .tab.active { color: #60a5fa; border-bottom-color: #60a5fa; }
+    .tab:hover:not(.active) { color: #9ca3af; }
+
+    /* ── Tab Content (scrollable area) ── */
+    .tab-content {
+      display: none;
+      padding: 10px 14px;
+      overflow-y: auto;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .tab-content.active { display: block; }
+
+    .tab-content::-webkit-scrollbar { width: 4px; }
+    .tab-content::-webkit-scrollbar-track { background: transparent; }
+    .tab-content::-webkit-scrollbar-thumb { background: #374151; border-radius: 2px; }
+    .tab-content::-webkit-scrollbar-thumb:hover { background: #4b5563; }
+
+    /* ── History items ── */
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      background: #111827;
+      border-radius: 6px;
+      margin-bottom: 6px;
+      border: 1px solid #1f2937;
+    }
+
+    .history-icon { font-size: 16px; flex-shrink: 0; }
+
+    .history-info { flex: 1; min-width: 0; }
+
+    .history-type {
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-meta {
+      font-size: 10px;
+      color: #6b7280;
+      margin-top: 1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .severity-badge {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      flex-shrink: 0;
+    }
+
+    .severity-critical { background: #7f1d1d; color: #fca5a5; }
+    .severity-high { background: #78350f; color: #fcd34d; }
+    .severity-medium { background: #1e3a5f; color: #93c5fd; }
+    .severity-low { background: #064e3b; color: #6ee7b7; }
+
+    /* ── Placeholder items ── */
+    .placeholder-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #111827;
+      border-radius: 6px;
+      margin-bottom: 5px;
+      border: 1px solid #1f2937;
+      font-size: 12px;
+    }
+
+    .placeholder-tag {
+      font-family: "SF Mono", Monaco, Consolas, monospace;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.15);
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .placeholder-arrow { color: #6b7280; font-size: 11px; }
+
+    .placeholder-original {
+      flex: 1;
+      font-family: "SF Mono", Monaco, Consolas, monospace;
+      color: #f59e0b;
+      font-size: 11px;
+      word-break: break-all;
+    }
+
+    /* ── Removal section ── */
+    .removal-section { margin-bottom: 10px; }
+
+    .removal-section h3 {
+      font-size: 12px;
+      margin-bottom: 8px;
+      color: #9ca3af;
+      font-weight: 600;
+    }
+
+    .removal-card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .removal-card:hover { border-color: #3b82f6; background: #1a2235; }
+    .removal-card.selected { border-color: #3b82f6; background: #1e293b; }
+
+    .removal-card h4 { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+
+    .removal-card p {
+      font-size: 10px;
+      color: #9ca3af;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .custom-message {
+      width: 100%;
+      min-height: 60px;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 6px;
+      padding: 8px;
+      color: #e0e6f0;
+      font-family: inherit;
+      font-size: 12px;
+      resize: vertical;
+      margin-top: 6px;
+    }
+
+    .custom-message:focus { outline: none; border-color: #3b82f6; }
+    .custom-message::placeholder { color: #4b5563; }
+
+    .preview-box {
+      background: #0d1117;
+      border: 1px solid #1f2937;
+      border-radius: 6px;
+      padding: 8px;
+      margin-top: 8px;
+      font-size: 11px;
+      color: #9ca3af;
+      line-height: 1.4;
+      max-height: 80px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      display: none;
+    }
+
+    .preview-box.visible { display: block; }
+
+    /* ── Buttons ── */
+    .btn-row { display: flex; gap: 6px; margin-top: 10px; }
+
+    .btn {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-block {
+      display: block;
+      width: 100%;
+      padding: 8px;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-top: 8px;
+    }
+
+    .btn-primary { background: #3b82f6; color: #fff; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-primary:disabled { background: #374151; color: #6b7280; cursor: not-allowed; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-secondary { background: #374151; color: #d1d5db; }
+    .btn-secondary:hover { background: #4b5563; }
+    .btn-secondary:disabled { background: #282e3a; color: #4b5563; cursor: not-allowed; }
+
+    /* ── Site breakdown ── */
+    .site-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      background: #111827;
+      border-radius: 5px;
+      margin-bottom: 5px;
+      font-size: 12px;
+    }
+
+    .site-name { font-weight: 600; }
+
+    .site-count {
+      background: #1e293b;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      color: #60a5fa;
+    }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center;
+      padding: 24px 16px;
+      color: #6b7280;
+    }
+
+    .empty-state .emoji { font-size: 28px; margin-bottom: 8px; }
+    .empty-state p { font-size: 12px; line-height: 1.4; }
+
+    /* ── Footer ── */
+    .footer {
+      padding: 6px 16px;
+      text-align: center;
+      border-top: 1px solid #1f2937;
+      flex-shrink: 0;
+      background: #0a0e17;
+    }
+
+    .footer a {
+      color: #6b7280;
+      font-size: 11px;
+      text-decoration: none;
+    }
+
+    .footer a:hover { color: #9ca3af; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1><span class="shield">🛡️</span> PII Guardian</h1>
+    <div class="toggle-switch active" id="monitorToggle" title="Toggle monitoring"></div>
+  </div>
+
+  <div class="dashboard-row">
+    <div class="risk-compact">
+      <div class="risk-top">
+        <span>Exposure Risk</span>
+        <span id="riskLevel">Safe</span>
+      </div>
+      <div class="risk-bar-container">
+        <div class="risk-bar risk-safe" id="riskBar" style="width: 0%"></div>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-pill">
+        <div class="stat-number" id="statTotal">0</div>
+        <div class="stat-label">Found</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-number" id="statRecent">0</div>
+        <div class="stat-label">Week</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-number" id="statRemovals">0</div>
+        <div class="stat-label">Sent</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="history">History</button>
+    <button class="tab" data-tab="placeholders">Placeholders</button>
+    <button class="tab" data-tab="removal">Removal</button>
+    <button class="tab" data-tab="sites">Sites</button>
+  </div>
+
+  <div class="tab-content active" id="tab-history">
+    <div id="historyList"></div>
+  </div>
+
+  <div class="tab-content" id="tab-placeholders">
+    <div id="placeholderList"></div>
+    <button class="btn-block btn-danger" id="clearPlaceholders" style="display:none;">
+      Clear All Placeholders
+    </button>
+  </div>
+
+  <div class="tab-content" id="tab-removal">
+    <div class="removal-section">
+      <h3>Select Removal Request</h3>
+      <div id="removalCards"></div>
+    </div>
+
+    <div class="removal-section">
+      <h3>Or Write Custom</h3>
+      <textarea class="custom-message" id="customMessage" placeholder="Type your custom removal request..."></textarea>
+    </div>
+
+    <div class="preview-box" id="messagePreview"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="sendRemoval" disabled>Send to Chat</button>
+      <button class="btn btn-secondary" id="copyRemoval" disabled>Copy</button>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tab-sites">
+    <div id="siteBreakdown"></div>
+  </div>
+
+  <div class="footer">
+    <a href="options.html" target="_blank">⚙️ Settings</a>
+    &nbsp;|&nbsp;
+    <a href="#" id="clearHistory">🗑️ Clear History</a>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

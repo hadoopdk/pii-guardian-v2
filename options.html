@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PII Guardian Settings</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0a0e17;
+      color: #e0e6f0;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 32px 24px;
+    }
+
+    h1 {
+      font-size: 28px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .subtitle { color: #6b7280; font-size: 14px; margin-bottom: 32px; }
+
+    .section {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .section h2 {
+      font-size: 16px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pii-type-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .pii-type-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: #1a1f36;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s;
+      border: 1px solid transparent;
+    }
+
+    .pii-type-item:hover { background: #1e293b; }
+
+    .pii-type-item.checked { border-color: #3b82f6; background: #1e293b; }
+
+    .pii-type-item input[type="checkbox"] {
+      accent-color: #3b82f6;
+      width: 16px;
+      height: 16px;
+    }
+
+    .pii-type-item .icon { font-size: 18px; }
+    .pii-type-item .label { font-size: 13px; font-weight: 500; flex: 1; }
+
+    .pii-type-item .severity-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .dot-critical { background: #ef4444; }
+    .dot-high { background: #f97316; }
+    .dot-medium { background: #f59e0b; }
+    .dot-low { background: #10b981; }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      border-bottom: 1px solid #1f2937;
+    }
+
+    .setting-row:last-child { border-bottom: none; }
+
+    .setting-info { flex: 1; }
+    .setting-label { font-size: 14px; font-weight: 500; }
+    .setting-desc { font-size: 12px; color: #6b7280; margin-top: 2px; }
+
+    .toggle-switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      background: #374151;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.3s;
+      flex-shrink: 0;
+    }
+
+    .toggle-switch.active { background: #10b981; }
+
+    .toggle-switch::after {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      background: #fff;
+      border-radius: 50%;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.3s;
+    }
+
+    .toggle-switch.active::after { transform: translateX(20px); }
+
+    select, input[type="number"] {
+      background: #1a1f36;
+      border: 1px solid #374151;
+      border-radius: 6px;
+      color: #e0e6f0;
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+
+    select:focus, input:focus { outline: none; border-color: #3b82f6; }
+
+    .custom-messages-list { margin-top: 12px; }
+
+    .custom-msg-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: #1a1f36;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    .custom-msg-item .msg-label { flex: 1; font-size: 13px; font-weight: 500; }
+    .custom-msg-item .msg-preview { font-size: 11px; color: #6b7280; }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: #ef4444;
+      cursor: pointer;
+      font-size: 16px;
+      padding: 4px;
+    }
+
+    .add-custom-form {
+      margin-top: 16px;
+      padding: 16px;
+      background: #1a1f36;
+      border-radius: 8px;
+    }
+
+    .add-custom-form input,
+    .add-custom-form textarea {
+      width: 100%;
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 6px;
+      color: #e0e6f0;
+      padding: 10px;
+      font-family: inherit;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .add-custom-form textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+
+    .add-custom-form input::placeholder,
+    .add-custom-form textarea::placeholder { color: #4b5563; }
+
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary { background: #3b82f6; color: #fff; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-sm { padding: 6px 14px; font-size: 12px; }
+
+    .saved-toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #10b981;
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+
+    .saved-toast.visible { opacity: 1; }
+  </style>
+</head>
+<body>
+  <h1>🛡️ PII Guardian Settings</h1>
+  <p class="subtitle">Configure how PII Guardian monitors and protects your personal information.</p>
+
+  <div class="section">
+    <h2>🔍 PII Types to Monitor</h2>
+    <div class="pii-type-grid" id="piiTypeGrid"></div>
+  </div>
+
+  <div class="section">
+    <h2>⚙️ Behavior</h2>
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-label">Show Warning Banners</div>
+        <div class="setting-desc">Display an alert when PII is detected in your messages</div>
+      </div>
+      <div class="toggle-switch active" id="toggleWarnings"></div>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-label">Block on Critical PII</div>
+        <div class="setting-desc">Prevent sending messages containing SSN, credit cards, etc.</div>
+      </div>
+      <div class="toggle-switch" id="toggleBlock"></div>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-label">Reminder Interval</div>
+        <div class="setting-desc">How often to remind you to request PII removal</div>
+      </div>
+      <select id="reminderInterval">
+        <option value="6">Every 6 hours</option>
+        <option value="12">Every 12 hours</option>
+        <option value="24" selected>Every 24 hours</option>
+        <option value="72">Every 3 days</option>
+        <option value="168">Weekly</option>
+        <option value="0">Never</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>🔒 Anonymization</h2>
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-label">Auto-Anonymize</div>
+        <div class="setting-desc">Automatically replace PII with placeholders before sending (no review step)</div>
+      </div>
+      <div class="toggle-switch" id="toggleAutoAnonymize"></div>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-label">Restore Placeholders in Responses</div>
+        <div class="setting-desc">When the LLM responds with [EMAIL_1] etc., show the original values highlighted</div>
+      </div>
+      <div class="toggle-switch active" id="toggleRestoreResponses"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>📝 Custom Removal Messages</h2>
+    <p style="font-size:13px; color:#9ca3af; margin-bottom:12px;">
+      Create custom messages to send to AI chatbots requesting data removal.
+    </p>
+    <div class="custom-messages-list" id="customMessagesList"></div>
+    <div class="add-custom-form">
+      <input type="text" id="newMsgLabel" placeholder="Message label (e.g., 'Remove my work address')">
+      <textarea id="newMsgContent" placeholder="Write your custom removal request message..."></textarea>
+      <button class="btn btn-primary btn-sm" id="addCustomMsg">+ Add Message</button>
+    </div>
+  </div>
+
+  <div class="saved-toast" id="savedToast">✓ Settings saved</div>
+
+  <script src="options.js"></script>
+</body>
+</html>
