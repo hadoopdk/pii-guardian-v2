@@ -58,6 +58,7 @@
   let settings = {};
   let currentPlaceholderMap = {};
   let allPlaceholderMaps = {};
+  let ignoredValues = new Set();
 
   function getSiteConfig() {
     const host = window.location.hostname.replace("www.", "");
@@ -312,16 +313,37 @@
 
     listEl.innerHTML = findings
       .map(
-        (f) => `
+        (f, i) => `
       <div class="pii-finding-item pii-severity-${f.severity}">
         <span class="pii-finding-icon">${f.icon}</span>
         <span class="pii-finding-type">${f.label}</span>
         <span class="pii-finding-value">${f.value}</span>
         <span class="pii-finding-severity">${f.severity.toUpperCase()}</span>
+        <button class="pii-btn-not-pii" data-index="${i}" title="Mark as not PII">Not PII</button>
       </div>
     `
       )
       .join("");
+
+    listEl.querySelectorAll(".pii-btn-not-pii").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = parseInt(btn.dataset.index);
+        const finding = findings[idx];
+        if (!finding) return;
+        ignoredValues.add(finding.rawValue);
+        chrome.storage.local.get({ ignoredPII: [] }, (data) => {
+          const list = data.ignoredPII;
+          if (!list.includes(finding.rawValue)) list.push(finding.rawValue);
+          chrome.storage.local.set({ ignoredPII: list });
+        });
+        const remaining = findings.filter((f) => !ignoredValues.has(f.rawValue));
+        if (remaining.length > 0) {
+          showWarning(remaining);
+        } else {
+          warningBanner.classList.remove("pii-banner-visible");
+        }
+      });
+    });
   }
 
   function getInputText(el) {
@@ -362,6 +384,7 @@
 
     let findings = PIIDetector.detect(text);
     findings = findings.filter((f) => settings.enabledTypes?.includes(f.type));
+    findings = findings.filter((f) => !ignoredValues.has(f.rawValue));
 
     if (findings.length > 0) {
       showWarning(findings);
@@ -712,8 +735,9 @@
 
     await loadSettings();
 
-    chrome.storage.local.get({ placeholderMaps: {} }, (data) => {
+    chrome.storage.local.get({ placeholderMaps: {}, ignoredPII: [] }, (data) => {
       allPlaceholderMaps = data.placeholderMaps || {};
+      ignoredValues = new Set(data.ignoredPII || []);
     });
 
     warningBanner = createWarningBanner();
