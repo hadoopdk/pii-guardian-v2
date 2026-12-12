@@ -19,7 +19,7 @@ A Chrome extension that protects your personal information when using AI chatbot
 
 1. Clone this repository:
    ```bash
-   git clone https://github.com/dkcciph/pii-guardian-extension.git
+   git clone https://github.com/hadoopdk/pii-guardian-extension.git
    ```
 2. Open Chrome and go to `chrome://extensions/`
 3. Enable **Developer mode** (toggle in the top right)
@@ -48,7 +48,7 @@ A Chrome extension that protects your personal information when using AI chatbot
 
 ## Demo
 
-[![PII Guardian Demo](screenshots/chatgpt-warning.jpg)](https://youtu.be/gZD38-NDHSw)
+[![PII Guardian Demo](screenshots/chatgpt-warning.jpg)](https://youtu.be/8HRBzvhaJuo)
 
 ## Screenshots
 
