@@ -173,4 +173,30 @@ document.addEventListener("DOMContentLoaded", () => {
     savedToast.classList.add("visible");
     setTimeout(() => savedToast.classList.remove("visible"), 2000);
   }
+
+  // AI Settings (v2)
+  const aiModelSel = document.getElementById("aiModel");
+  const geminiKeyInput = document.getElementById("geminiApiKey");
+  const claudeKeyInput = document.getElementById("claudeApiKey");
+  const saveAIBtn = document.getElementById("saveAISettings");
+  const aiSavedMsg = document.getElementById("aiSavedMsg");
+
+  chrome.storage.sync.get({ aiModel: "regex", geminiApiKey: "", claudeApiKey: "" }, (data) => {
+    if (aiModelSel) aiModelSel.value = data.aiModel;
+    if (geminiKeyInput) geminiKeyInput.value = data.geminiApiKey;
+    if (claudeKeyInput) claudeKeyInput.value = data.claudeApiKey;
+  });
+
+  if (saveAIBtn) {
+    saveAIBtn.addEventListener("click", () => {
+      chrome.storage.sync.set({
+        aiModel: aiModelSel.value,
+        geminiApiKey: geminiKeyInput.value.trim(),
+        claudeApiKey: claudeKeyInput.value.trim(),
+      }, () => {
+        aiSavedMsg.style.display = "inline";
+        setTimeout(() => { aiSavedMsg.style.display = "none"; }, 2000);
+      });
+    });
+  }
 });

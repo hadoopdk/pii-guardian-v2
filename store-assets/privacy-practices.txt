@@ -1,0 +1,35 @@
+====================================
+CHROME WEB STORE - PRIVACY PRACTICES
+====================================
+
+SINGLE PURPOSE DESCRIPTION:
+Detects and protects personal information (PII) when users type in AI chatbot websites by scanning input in real-time and offering one-click anonymization.
+
+------------------------------------
+
+PERMISSION JUSTIFICATIONS:
+
+activeTab:
+Used to access the current AI chatbot tab to scan user input for personal information (PII) and display warning banners when sensitive data is detected.
+
+alarms:
+Used to schedule periodic checks for PII exposure and to manage timed dismissal of warning notifications after user interaction.
+
+host permissions:
+Content scripts run only on supported AI chatbot sites (ChatGPT, Claude, Gemini, Copilot, Poe, Perplexity, HuggingChat) to monitor user input for personal information and display in-page warning banners.
+
+notifications:
+Used to alert users when personal information is detected in their input before it is sent to an AI chatbot, so they can review and anonymize it.
+
+storage:
+Used to persist user preferences (auto-anonymize settings, sensitivity levels), placeholder mappings for reversible anonymization, PII detection history, and user-marked false positive values across browser sessions.
+
+------------------------------------
+
+DATA USAGE CERTIFICATION:
+Check the box - the extension processes all data locally in the browser. No data is collected, transmitted, or shared with any external server.
+
+------------------------------------
+
+Are you collecting or using data?
+NO - This extension does not collect or transmit any user data. All PII detection and anonymization happens locally in the browser.

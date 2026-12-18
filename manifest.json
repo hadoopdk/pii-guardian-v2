@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "PII Guardian",
-  "version": "1.0.0",
-  "description": "Monitor and protect your personal information shared with AI chatbots. Detects PII in real-time and helps you request data removal.",
+  "name": "PII Guardian v2",
+  "version": "2.0.0",
+  "description": "Monitor and protect your personal information shared with AI chatbots. Uses AI-powered detection with streaming and structured JSON output.",
   "permissions": [
     "storage",
     "alarms",
@@ -18,7 +18,9 @@
     "https://poe.com/*",
     "https://perplexity.ai/*",
     "https://www.perplexity.ai/*",
-    "https://huggingface.co/chat/*"
+    "https://huggingface.co/chat/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.anthropic.com/*"
   ],
   "background": {
     "service_worker": "background.js"

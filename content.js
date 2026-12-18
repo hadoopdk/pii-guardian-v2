@@ -400,6 +400,8 @@
     if (findings.length > 0) {
       showWarning(findings);
       storePIIFindings(findings);
+      // Trigger AI analysis (async, non-blocking)
+      triggerAIAnalysis(text);
     } else if (warningBanner) {
       warningBanner.classList.remove("pii-banner-visible");
     }
@@ -711,6 +713,98 @@
     });
   }
 
+  // --- AI Streaming Panel ---
+  let aiStreamPanel = null;
+
+  function createAIStreamPanel() {
+    const panel = document.createElement("div");
+    panel.id = "pii-ai-stream-panel";
+    panel.innerHTML = `
+      <div class="pii-ai-header">
+        <span class="pii-ai-title">🤖 AI Analysis <span class="pii-ai-model-badge"></span></span>
+        <button class="pii-ai-close">✕</button>
+      </div>
+      <div class="pii-ai-stream-output"></div>
+      <div class="pii-ai-result" style="display:none;">
+        <div class="pii-ai-findings"></div>
+        <div class="pii-ai-meta"></div>
+      </div>
+    `;
+    document.body.appendChild(panel);
+    panel.querySelector(".pii-ai-close").addEventListener("click", () => {
+      panel.classList.remove("pii-ai-visible");
+    });
+    return panel;
+  }
+
+  function showAIStreamPanel(model) {
+    if (!aiStreamPanel) aiStreamPanel = createAIStreamPanel();
+    aiStreamPanel.querySelector(".pii-ai-model-badge").textContent = model === "gemini" ? "Gemini Flash" : "Claude Haiku";
+    aiStreamPanel.querySelector(".pii-ai-stream-output").textContent = "";
+    aiStreamPanel.querySelector(".pii-ai-result").style.display = "none";
+    aiStreamPanel.classList.add("pii-ai-visible");
+  }
+
+  function updateAIStream(full) {
+    if (!aiStreamPanel) return;
+    aiStreamPanel.querySelector(".pii-ai-stream-output").textContent = full;
+  }
+
+  function showAIResult(result) {
+    if (!aiStreamPanel) return;
+    const resultEl = aiStreamPanel.querySelector(".pii-ai-result");
+    const findingsEl = aiStreamPanel.querySelector(".pii-ai-findings");
+    const metaEl = aiStreamPanel.querySelector(".pii-ai-meta");
+
+    if (result.valid && result.parsed) {
+      const p = result.parsed;
+      findingsEl.innerHTML = p.findings.length === 0
+        ? `<div class="pii-ai-safe">✅ No PII detected</div>`
+        : p.findings.map(f => `
+            <div class="pii-ai-finding pii-risk-${f.risk_level}">
+              <span class="pii-ai-type">${f.type}</span>
+              <span class="pii-ai-value">${f.value}</span>
+              <span class="pii-ai-conf">${Math.round(f.confidence * 100)}%</span>
+              <span class="pii-ai-risk">${f.risk_level}</span>
+            </div>`).join("");
+      findingsEl.innerHTML += `<div class="pii-ai-recommendation">💡 ${p.recommendation}</div>`;
+    } else {
+      findingsEl.innerHTML = `<div class="pii-ai-error">⚠️ Validation failed: ${result.validationError}</div>`;
+    }
+
+    metaEl.innerHTML = `
+      <span>⏱ ${result.latency}ms</span>
+      <span>💰 $${result.cost.toFixed(6)}</span>
+      <span>${result.inputTokens}↑ ${result.outputTokens}↓ tokens</span>
+      ${result.valid ? '<span class="pii-valid">✓ Valid JSON</span>' : '<span class="pii-invalid">✗ Invalid JSON</span>'}
+    `;
+    resultEl.style.display = "block";
+    aiStreamPanel.querySelector(".pii-ai-stream-output").style.display = "none";
+  }
+
+  async function triggerAIAnalysis(text) {
+    const s = await new Promise(r => chrome.storage.sync.get({ aiModel: "gemini" }, r));
+    const model = s.aiModel;
+    if (model === "regex") return; // regex only mode
+
+    showAIStreamPanel(model);
+
+    chrome.runtime.sendMessage({
+      type: "ANALYZE_WITH_AI",
+      text,
+      model,
+    }, (response) => {
+      if (chrome.runtime.lastError || !response) return;
+      if (response.error) {
+        if (aiStreamPanel) {
+          aiStreamPanel.querySelector(".pii-ai-stream-output").textContent = "Error: " + response.error;
+        }
+        return;
+      }
+      showAIResult(response.result);
+    });
+  }
+
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.type === "SCAN_PAGE") {
       scanExistingMessages();
@@ -729,6 +823,10 @@
     }
     if (msg.type === "GET_PLACEHOLDER_MAP") {
       sendResponse({ map: allPlaceholderMaps });
+    }
+    // Streaming chunk from background
+    if (msg.type === "AI_STREAM_CHUNK") {
+      updateAIStream(msg.full);
     }
     return true;
   });
