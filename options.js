@@ -181,18 +181,25 @@ document.addEventListener("DOMContentLoaded", () => {
   const saveAIBtn = document.getElementById("saveAISettings");
   const aiSavedMsg = document.getElementById("aiSavedMsg");
 
-  chrome.storage.sync.get({ aiModel: "regex", geminiApiKey: "", claudeApiKey: "" }, (data) => {
-    if (aiModelSel) aiModelSel.value = data.aiModel;
-    if (geminiKeyInput) geminiKeyInput.value = data.geminiApiKey;
-    if (claudeKeyInput) claudeKeyInput.value = data.claudeApiKey;
+  const geminiModelInput = document.getElementById("geminiModel");
+  const claudeModelInput = document.getElementById("claudeModel");
+
+  chrome.storage.sync.get({ aiModel: "gemini", geminiApiKey: "", claudeApiKey: "", geminiModel: "gemini-3.1-flash-lite", claudeModel: "claude-haiku-4-5" }, (data) => {
+    if (aiModelSel)      aiModelSel.value      = data.aiModel;
+    if (geminiKeyInput)  geminiKeyInput.value  = data.geminiApiKey;
+    if (claudeKeyInput)  claudeKeyInput.value  = data.claudeApiKey;
+    if (geminiModelInput) geminiModelInput.value = data.geminiModel;
+    if (claudeModelInput) claudeModelInput.value = data.claudeModel;
   });
 
   if (saveAIBtn) {
     saveAIBtn.addEventListener("click", () => {
       chrome.storage.sync.set({
-        aiModel: aiModelSel.value,
+        aiModel:      aiModelSel.value,
         geminiApiKey: geminiKeyInput.value.trim(),
         claudeApiKey: claudeKeyInput.value.trim(),
+        geminiModel:  (geminiModelInput?.value.trim()) || "gemini-3.1-flash-lite",
+        claudeModel:  (claudeModelInput?.value.trim()) || "claude-haiku-4-5",
       }, () => {
         aiSavedMsg.style.display = "inline";
         setTimeout(() => { aiSavedMsg.style.display = "none"; }, 2000);

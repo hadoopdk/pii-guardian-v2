@@ -1,17 +1,67 @@
-# PII Guardian - Chrome Extension
+# PII Guardian v2 - Chrome Extension
 
-A Chrome extension that protects your personal information when using AI chatbots like ChatGPT, Claude, Gemini, Copilot, Poe, and Perplexity.
+A Chrome extension that protects your personal information when using AI chatbots. v2 adds **AI-powered detection** using Gemini Flash and Claude Haiku on top of the existing real-time regex engine.
 
 ![PII Guardian](icons/icon128.png)
 
+## What's New in v2
+
+- **AI-Powered Detection** — Connects to Gemini Flash or Claude Haiku for deeper, context-aware PII analysis
+- **Live Streaming Log** — Watch the AI response arrive token by token in a terminal-style panel
+- **Structured JSON Output** — Every AI response is validated against a strict schema
+- **Auto Retry** — If the AI returns invalid JSON, the extension retries once with the error message included
+- **Borderline Reasoning** — AI explains why borderline values (large numbers, codes) were or were not flagged
+- **Model Benchmarks** — Compare Gemini Flash vs Claude Haiku on latency, cost, and accuracy
+- **Config File** — Store API keys and model IDs in a local `config.js` (never committed to git)
+
 ## Features
 
-- **Real-time PII Detection** — Detects emails, phone numbers, addresses, SSNs, credit card numbers, and more as you type
-- **One-click Anonymization** — Replace sensitive data with smart placeholders like `[EMAIL_1]`, `[PHONE_1]`
-- **Response Monitoring** — Scans AI responses for any PII leakage and highlights it
-- **Data Removal Requests** — Generate and send removal requests directly in the chat
-- **Privacy Dashboard** — Track all PII shared across sessions with risk scoring
-- **Multi-platform Support** — Works with ChatGPT, Claude, Gemini, Copilot, Poe, Perplexity, and HuggingChat
+| Feature | v1 | v2 |
+|---------|----|----|
+| Real-time regex PII detection | ✓ | ✓ |
+| One-click anonymization | ✓ | ✓ |
+| Response monitoring | ✓ | ✓ |
+| Data removal requests | ✓ | ✓ |
+| Privacy dashboard | ✓ | ✓ |
+| AI-powered detection | ✗ | ✓ |
+| Streaming live output | ✗ | ✓ |
+| JSON schema validation + retry | ✗ | ✓ |
+| Borderline case reasoning | ✗ | ✓ |
+| Model benchmark table | ✗ | ✓ |
+
+## Supported PII Types
+
+| Type | Example | Risk |
+|------|---------|------|
+| Email | john@example.com | High |
+| Phone | +91 9876543210 | High |
+| SSN | 123-45-6789 | Critical |
+| Credit Card | 4111-1111-1111-1111 | Critical |
+| Address | 123 Main St | Medium |
+| Full Name | John Smith | Medium |
+| Bank Account | 123456789 | Critical |
+| Passport | A12345678 | Critical |
+| Date of Birth | 01/01/1990 | High |
+| Medical ID | MED-12345 | High |
+| IP Address | 192.168.1.1 | Low |
+
+## AI Detection — How It Works
+
+```
+User types message
+       ↓
+Regex scan (instant) → warning banner
+       ↓
+AI analysis (async) → streaming log panel appears
+       ↓
+Token-by-token response streams in live
+       ↓
+JSON schema validation
+  ├─ Valid → show structured findings
+  └─ Invalid → retry with error message → validate again
+       ↓
+Show: findings, confidence, risk level, reasoning, cost
+```
 
 ## Installation
 
@@ -19,62 +69,61 @@ A Chrome extension that protects your personal information when using AI chatbot
 
 1. Clone this repository:
    ```bash
-   git clone https://github.com/hadoopdk/pii-guardian-extension.git
+   git clone https://github.com/hadoopdk/pii-guardian-v2.git
    ```
 2. Open Chrome and go to `chrome://extensions/`
-3. Enable **Developer mode** (toggle in the top right)
+3. Enable **Developer mode** (toggle top-right)
 4. Click **Load unpacked** and select the cloned folder
-5. The PII Guardian icon will appear in your toolbar
 
-## How It Works
+### Add API Keys (optional — for AI detection)
 
-1. **Type normally** in any supported AI chatbot
-2. **PII Guardian detects** sensitive information in real-time
-3. A **warning banner** appears with options to anonymize
-4. Click **Anonymize** to review and replace PII with placeholders
-5. The **anonymized message** is sent instead of your real data
-6. **Responses are monitored** for any PII that might leak back
+Create a `config.js` file in the extension folder (already in `.gitignore`):
 
-## Supported PII Types
+```js
+const DEV_CONFIG = {
+  geminiApiKey: "YOUR_GEMINI_KEY",   // free at aistudio.google.com/apikey
+  claudeApiKey: "YOUR_CLAUDE_KEY",   // console.anthropic.com
+  aiModel: "gemini",                 // "gemini" | "claude" | "regex"
+  geminiModel: "gemini-3.1-flash-lite",
+  claudeModel:  "claude-haiku-4-5",
+};
+```
 
-| Type | Example | Placeholder |
-|------|---------|-------------|
-| Email | john@example.com | [EMAIL_1] |
-| Phone | +91 9876543210 | [PHONE_1] |
-| SSN | 123-45-6789 | [SSN_1] |
-| Credit Card | 4111-1111-1111-1111 | [CC_1] |
-| Address | 123 Main St | [ADDRESS_1] |
-| Name | John Smith | [NAME_1] |
+Or set keys from the extension Options page. Keys are stored locally in Chrome storage and never sent anywhere except the respective AI provider.
+
+## Benchmark Results
+
+| Model | Avg Latency | Cost per scan | Schema Valid | Detection |
+|-------|-------------|---------------|--------------|-----------|
+| Gemini 3.1 Flash Lite | ~700ms | ~$0.000063 | 100% | 100% |
+| Claude Haiku 4.5 | ~1200ms | ~$0.000500 | 100% | 100% |
+
+Run your own benchmark:
+```bash
+cd benchmark
+GEMINI_API_KEY=your_key node run_benchmark.js
+```
+
+Full results: [benchmark/RESULTS.md](benchmark/RESULTS.md)
 
 ## Demo
 
 [![PII Guardian Demo](screenshots/chatgpt-warning.jpg)](https://youtu.be/8HRBzvhaJuo)
 
-## Screenshots
-
-### PII Detection Warning
-![Warning](screenshots/chatgpt-warning.jpg)
-
-### Anonymization in Action
-![Anonymize](screenshots/chatgpt-anonymize.jpg)
-
-### Privacy Dashboard
-![Dashboard](screenshots/popup-history.jpg)
-
-### Response Monitoring
-![Highlight](screenshots/chatgpt-highlight.jpg)
-
 ## Privacy
 
-All processing happens locally in your browser. No data is sent to external servers. See [Privacy Policy](privacy-policy.html).
+- Regex detection is fully local — no network calls
+- AI detection sends only the text you typed to Google or Anthropic (same as using their products directly)
+- API keys are stored in Chrome's local storage, never in the cloud
+- No analytics, no tracking, no third-party servers
 
 ## Permissions
 
-- `storage` — Save PII detection history and settings locally
-- `alarms` — Schedule periodic cleanup of old data
-- `notifications` — Alert when PII is detected in responses
-- `activeTab` — Access the current tab to detect and anonymize PII
-- Host permissions — Access supported AI chatbot websites
+- `storage` — Save settings and PII history locally
+- `alarms` — Periodic privacy reminders
+- `notifications` — Alert when PII detected in AI responses
+- `activeTab` — Scan the current tab
+- Host permissions for `generativelanguage.googleapis.com` and `api.anthropic.com` — AI analysis only
 
 ## License
 

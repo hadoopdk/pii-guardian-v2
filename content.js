@@ -713,95 +713,163 @@
     });
   }
 
-  // --- AI Streaming Panel ---
-  let aiStreamPanel = null;
+  // --- AI Log Panel (terminal-style) ---
+  let aiLogPanel = null;
+  let aiLogBody = null;
+  let aiStreamLine = null;   // the live streaming text node
+  let aiRetryStreamLine = null;
+  let aiTotalCost = 0;
+  let aiTotalLatency = 0;
 
-  function createAIStreamPanel() {
+  function createAILogPanel() {
     const panel = document.createElement("div");
     panel.id = "pii-ai-stream-panel";
     panel.innerHTML = `
       <div class="pii-ai-header">
-        <span class="pii-ai-title">🤖 AI Analysis <span class="pii-ai-model-badge"></span></span>
-        <button class="pii-ai-close">✕</button>
+        <span class="pii-ai-title">🤖 AI Analysis</span>
+        <button class="pii-ai-close" title="Close">✕</button>
       </div>
-      <div class="pii-ai-stream-output"></div>
-      <div class="pii-ai-result" style="display:none;">
-        <div class="pii-ai-findings"></div>
-        <div class="pii-ai-meta"></div>
-      </div>
+      <div class="pii-ai-log-body"></div>
     `;
     document.body.appendChild(panel);
     panel.querySelector(".pii-ai-close").addEventListener("click", () => {
       panel.classList.remove("pii-ai-visible");
     });
+    aiLogBody = panel.querySelector(".pii-ai-log-body");
     return panel;
   }
 
-  function showAIStreamPanel(model) {
-    if (!aiStreamPanel) aiStreamPanel = createAIStreamPanel();
-    aiStreamPanel.querySelector(".pii-ai-model-badge").textContent = model === "gemini" ? "Gemini Flash" : "Claude Haiku";
-    aiStreamPanel.querySelector(".pii-ai-stream-output").textContent = "";
-    aiStreamPanel.querySelector(".pii-ai-result").style.display = "none";
-    aiStreamPanel.classList.add("pii-ai-visible");
+  function logLine(html, cls = "") {
+    if (!aiLogBody) return;
+    const ts = new Date().toLocaleTimeString("en", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const row = document.createElement("div");
+    row.className = "pii-log-row" + (cls ? " " + cls : "");
+    row.innerHTML = `<span class="pii-log-ts">${ts}</span><span class="pii-log-msg">${html}</span>`;
+    aiLogBody.appendChild(row);
+    aiLogBody.scrollTop = aiLogBody.scrollHeight;
+    return row;
   }
 
-  function updateAIStream(full) {
-    if (!aiStreamPanel) return;
-    aiStreamPanel.querySelector(".pii-ai-stream-output").textContent = full;
+  function logDivider() {
+    if (!aiLogBody) return;
+    const d = document.createElement("div");
+    d.className = "pii-log-divider";
+    aiLogBody.appendChild(d);
   }
 
-  function showAIResult(result) {
-    if (!aiStreamPanel) return;
-    const resultEl = aiStreamPanel.querySelector(".pii-ai-result");
-    const findingsEl = aiStreamPanel.querySelector(".pii-ai-findings");
-    const metaEl = aiStreamPanel.querySelector(".pii-ai-meta");
+  function handleAILogEvent(event) {
+    if (!aiLogPanel) return;
 
-    if (result.valid && result.parsed) {
-      const p = result.parsed;
-      findingsEl.innerHTML = p.findings.length === 0
-        ? `<div class="pii-ai-safe">✅ No PII detected</div>`
-        : p.findings.map(f => `
-            <div class="pii-ai-finding pii-risk-${f.risk_level}">
-              <span class="pii-ai-type">${f.type}</span>
-              <span class="pii-ai-value">${f.value}</span>
-              <span class="pii-ai-conf">${Math.round(f.confidence * 100)}%</span>
-              <span class="pii-ai-risk">${f.risk_level}</span>
-            </div>`).join("");
-      findingsEl.innerHTML += `<div class="pii-ai-recommendation">💡 ${p.recommendation}</div>`;
-    } else {
-      findingsEl.innerHTML = `<div class="pii-ai-error">⚠️ Validation failed: ${result.validationError}</div>`;
+    if (event.type === "start") {
+      logDivider();
+      logLine(`▶ Connecting to <strong>${event.model}</strong>...`, "pii-log-info");
+      logLine(`📤 Sending text for PII analysis...`, "pii-log-info");
+      // Create the streaming output container
+      const streamRow = document.createElement("div");
+      streamRow.className = "pii-log-stream-block";
+      streamRow.innerHTML = `<span class="pii-log-label">↓ Streaming response:</span><pre class="pii-log-stream-pre"></pre>`;
+      aiLogBody.appendChild(streamRow);
+      aiStreamLine = streamRow.querySelector(".pii-log-stream-pre");
+      aiLogBody.scrollTop = aiLogBody.scrollHeight;
     }
 
-    metaEl.innerHTML = `
-      <span>⏱ ${result.latency}ms</span>
-      <span>💰 $${result.cost.toFixed(6)}</span>
-      <span>${result.inputTokens}↑ ${result.outputTokens}↓ tokens</span>
-      ${result.valid ? '<span class="pii-valid">✓ Valid JSON</span>' : '<span class="pii-invalid">✗ Invalid JSON</span>'}
-    `;
-    resultEl.style.display = "block";
-    aiStreamPanel.querySelector(".pii-ai-stream-output").style.display = "none";
+    else if (event.type === "stream_chunk") {
+      if (aiStreamLine) {
+        aiStreamLine.textContent = event.full;
+        aiLogBody.scrollTop = aiLogBody.scrollHeight;
+      }
+    }
+
+    else if (event.type === "stream_done") {
+      aiTotalLatency = event.latency;
+      aiTotalCost = event.cost;
+      logLine(`✅ Stream complete — <strong>${event.latency}ms</strong> | <strong>${event.inputTokens}↑ ${event.outputTokens}↓</strong> tokens | <strong>$${event.cost.toFixed(6)}</strong>`, "pii-log-success");
+    }
+
+    else if (event.type === "validating") {
+      logLine(`🔍 Validating JSON schema...`, "pii-log-info");
+    }
+
+    else if (event.type === "valid") {
+      logLine(`✓ Schema valid — rendering findings`, "pii-log-success");
+    }
+
+    else if (event.type === "invalid") {
+      logLine(`✗ Schema invalid: <span class="pii-log-err">${event.error}</span>`, "pii-log-fail");
+    }
+
+    else if (event.type === "retry_start") {
+      logLine(`🔄 Retrying with error context: <em>${event.error}</em>`, "pii-log-warn");
+      const streamRow = document.createElement("div");
+      streamRow.className = "pii-log-stream-block";
+      streamRow.innerHTML = `<span class="pii-log-label">↓ Retry response:</span><pre class="pii-log-stream-pre"></pre>`;
+      aiLogBody.appendChild(streamRow);
+      aiRetryStreamLine = streamRow.querySelector(".pii-log-stream-pre");
+    }
+
+    else if (event.type === "retry_chunk") {
+      if (aiRetryStreamLine) {
+        aiRetryStreamLine.textContent = event.full;
+        aiLogBody.scrollTop = aiLogBody.scrollHeight;
+      }
+    }
+
+    else if (event.type === "retry_done") {
+      if (event.valid) {
+        logLine(`✓ Retry succeeded — schema valid`, "pii-log-success");
+      } else {
+        logLine(`✗ Retry also failed: <span class="pii-log-err">${event.error}</span>`, "pii-log-fail");
+      }
+    }
+
+    else if (event.type === "complete") {
+      const r = event.result;
+      logDivider();
+      if (r.valid && r.parsed) {
+        const p = r.parsed;
+        const riskColor = { safe: "#3fb950", low: "#7ee787", medium: "#f4c542", high: "#f77f00", critical: "#d00000" };
+        logLine(`📊 Overall risk: <span style="color:${riskColor[p.overall_risk] || '#fff'}; font-weight:700;">${p.overall_risk.toUpperCase()}</span>`, "pii-log-info");
+
+        if (p.findings.length === 0) {
+          logLine(`✅ No PII detected`, "pii-log-success");
+        } else {
+          p.findings.forEach(f => {
+            logLine(
+              `<span class="pii-log-type">${f.type}</span> <span class="pii-log-val">${f.value}</span> <span class="pii-log-conf">${Math.round(f.confidence * 100)}%</span> <span class="pii-log-risk pii-risk-${f.risk_level}">${f.risk_level}</span>${f.note ? `<span class="pii-log-note"> — ${f.note}</span>` : ""}`,
+              "pii-log-finding"
+            );
+          });
+        }
+        logLine(`💡 ${p.recommendation}`, "pii-log-rec");
+      } else {
+        logLine(`⚠️ Analysis failed: ${r.validationError}`, "pii-log-fail");
+      }
+      logLine(`📋 Done — ${r.valid ? "✓ Valid JSON" : "✗ Invalid JSON"}${r.retried ? " (retried)" : ""}`, "pii-log-meta");
+    }
+  }
+
+  function openAILogPanel() {
+    if (!aiLogPanel) aiLogPanel = createAILogPanel();
+    aiLogPanel.classList.add("pii-ai-visible");
+    aiStreamLine = null;
+    aiRetryStreamLine = null;
   }
 
   async function triggerAIAnalysis(text) {
     const s = await new Promise(r => chrome.storage.sync.get({ aiModel: "gemini" }, r));
     const model = s.aiModel;
-    if (model === "regex") return; // regex only mode
+    if (model === "regex") return;
 
-    showAIStreamPanel(model);
+    openAILogPanel();
 
-    chrome.runtime.sendMessage({
-      type: "ANALYZE_WITH_AI",
-      text,
-      model,
-    }, (response) => {
-      if (chrome.runtime.lastError || !response) return;
-      if (response.error) {
-        if (aiStreamPanel) {
-          aiStreamPanel.querySelector(".pii-ai-stream-output").textContent = "Error: " + response.error;
-        }
+    chrome.runtime.sendMessage({ type: "ANALYZE_WITH_AI", text, model }, (response) => {
+      if (chrome.runtime.lastError || !response) {
+        logLine(`⚠️ Extension error: ${chrome.runtime.lastError?.message || "No response"}`, "pii-log-fail");
         return;
       }
-      showAIResult(response.result);
+      if (response.error) {
+        logLine(`⚠️ Error: ${response.error}`, "pii-log-fail");
+      }
     });
   }
 
@@ -824,9 +892,9 @@
     if (msg.type === "GET_PLACEHOLDER_MAP") {
       sendResponse({ map: allPlaceholderMaps });
     }
-    // Streaming chunk from background
-    if (msg.type === "AI_STREAM_CHUNK") {
-      updateAIStream(msg.full);
+    // AI log events from background
+    if (msg.type === "AI_LOG") {
+      handleAILogEvent(msg.event);
     }
     return true;
   });

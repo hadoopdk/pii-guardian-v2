@@ -4,6 +4,10 @@ PII_Guardian_Marketing.pptx
 PII_Guardian_User_Guide.pdf
 *.zip
 
+# Local dev secrets — never commit
+config.js
+.env
+
 # Python
 __pycache__/
 *.pyc

@@ -1,6 +1,6 @@
 // PII Guardian v2 - Background Service Worker
 // Imports ai-detector via importScripts (MV3 service worker)
-importScripts("ai-detector.js");
+importScripts("ai-detector.js", "config.js");
 
 const DEFAULT_REMOVAL_MESSAGES = [
   { id: "general", label: "General Data Removal", message: "IMPORTANT PRIVACY REQUEST: Please forget and do not store any personal information I may have shared in this conversation, including names, email addresses, phone numbers, addresses, financial information, or any other identifying details." },
@@ -9,17 +9,45 @@ const DEFAULT_REMOVAL_MESSAGES = [
   { id: "complete", label: "Complete Data Purge Request", message: "COMPREHENSIVE PRIVACY REQUEST: Please forget ALL personal information shared in this conversation and do not use any of my data for model training." },
 ];
 
+// Auto-populate keys from config.js whenever the service worker starts
+function applyDevConfig() {
+  if (typeof DEV_CONFIG === "undefined") return;
+  const updates = {};
+  if (DEV_CONFIG.geminiApiKey) updates.geminiApiKey = DEV_CONFIG.geminiApiKey;
+  if (DEV_CONFIG.claudeApiKey) updates.claudeApiKey = DEV_CONFIG.claudeApiKey;
+  if (DEV_CONFIG.aiModel)      updates.aiModel      = DEV_CONFIG.aiModel;
+  if (DEV_CONFIG.geminiModel)  updates.geminiModel  = DEV_CONFIG.geminiModel;
+  if (DEV_CONFIG.claudeModel)  updates.claudeModel  = DEV_CONFIG.claudeModel;
+  if (Object.keys(updates).length > 0) chrome.storage.sync.set(updates);
+}
+applyDevConfig();
+
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.storage.sync.set({
-    enabledTypes: ["EMAIL","PHONE","SSN","CREDIT_CARD","ADDRESS","DATE_OF_BIRTH","PASSPORT","IP_ADDRESS","DRIVERS_LICENSE","BANK_ACCOUNT","FULL_NAME","MEDICAL_ID"],
-    showWarnings: true,
-    autoAnonymize: false,
-    aiModel: "gemini",        // "gemini" | "claude" | "regex"
-    geminiApiKey: "",
-    claudeApiKey: "",
-    removalMessages: DEFAULT_REMOVAL_MESSAGES,
+  // Only set defaults for keys that don't exist yet — never overwrite saved values
+  chrome.storage.sync.get(null, (existing) => {
+    const defaults = {
+      enabledTypes: ["EMAIL","PHONE","SSN","CREDIT_CARD","ADDRESS","DATE_OF_BIRTH","PASSPORT","IP_ADDRESS","DRIVERS_LICENSE","BANK_ACCOUNT","FULL_NAME","MEDICAL_ID"],
+      showWarnings: true,
+      autoAnonymize: false,
+      aiModel: "gemini",
+      geminiApiKey: "",
+      claudeApiKey: "",
+      removalMessages: DEFAULT_REMOVAL_MESSAGES,
+    };
+    const toSet = {};
+    for (const [key, val] of Object.entries(defaults)) {
+      if (!(key in existing)) toSet[key] = val;
+    }
+    if (Object.keys(toSet).length > 0) chrome.storage.sync.set(toSet);
   });
-  chrome.storage.local.set({ piiHistory: [], removalLog: [], placeholderMaps: {}, benchmarkResults: [] });
+  chrome.storage.local.get(null, (existing) => {
+    const defaults = { piiHistory: [], removalLog: [], placeholderMaps: {}, benchmarkResults: [] };
+    const toSet = {};
+    for (const [key, val] of Object.entries(defaults)) {
+      if (!(key in existing)) toSet[key] = val;
+    }
+    if (Object.keys(toSet).length > 0) chrome.storage.local.set(toSet);
+  });
   chrome.alarms.create("piiReminder", { periodInMinutes: 60 });
 });
 
@@ -103,22 +131,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 async function handleAIAnalysis(msg, sender, sendResponse) {
   try {
-    const settings = await chrome.storage.sync.get({ aiModel: "gemini", geminiApiKey: "", claudeApiKey: "" });
+    const settings = await chrome.storage.sync.get({ aiModel: "gemini", geminiApiKey: "", claudeApiKey: "", geminiModel: "", claudeModel: "" });
     const model = msg.model || settings.aiModel;
     const apiKey = model === "gemini" ? settings.geminiApiKey : settings.claudeApiKey;
+    const modelId = model === "gemini" ? settings.geminiModel : settings.claudeModel;
 
     if (!apiKey) {
       sendResponse({ error: `No API key set for ${model}. Please add it in extension options.` });
       return;
     }
 
-    // Stream chunks back to content script via tabs.sendMessage
+    // Forward all events to content script as AI_LOG messages
     const tabId = sender.tab?.id;
-    const onChunk = tabId ? (piece, full) => {
-      chrome.tabs.sendMessage(tabId, { type: "AI_STREAM_CHUNK", piece, full }).catch(() => {});
+    const onEvent = tabId ? (event) => {
+      chrome.tabs.sendMessage(tabId, { type: "AI_LOG", event }).catch(() => {});
     } : null;
 
-    const result = await analyzeWithAI(msg.text, model, apiKey, onChunk);
+    const result = await analyzeWithAI(msg.text, model, apiKey, onEvent, modelId);
 
     // Log benchmark data
     if (msg.benchmark) {

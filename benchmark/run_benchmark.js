@@ -135,7 +135,7 @@ async function analyzeGemini(text, retryError = null) {
 
   const res = await httpsPost(
     "generativelanguage.googleapis.com",
-    `/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`,
+    `/v1beta/models/gemini-2.5-flash-lite-preview-06-17:generateContent?key=${GEMINI_API_KEY}`,
     {},
     body
   );

@@ -25,19 +25,27 @@ const PII_JSON_SCHEMA = {
 
 const SYSTEM_PROMPT = `You are a PII (Personally Identifiable Information) detection expert.
 Analyze the given text and identify any personal information.
+
+Rules:
+- Flag clear PII: emails, phones, SSNs, credit cards, addresses, names, IDs, medical info.
+- For borderline cases (large numbers, amounts, codes): include them in findings with low confidence and type OTHER, and explain your reasoning in the "note" field.
+- Never silently ignore suspicious patterns — always mention them in recommendation even if not flagging as PII.
+- The "recommendation" field must always explain what was found AND what was not flagged and why.
+
 You MUST respond with ONLY valid JSON matching this exact schema:
 {
   "pii_detected": boolean,
   "findings": [
     {
       "type": "EMAIL|PHONE|SSN|CREDIT_CARD|ADDRESS|DATE_OF_BIRTH|PASSPORT|IP_ADDRESS|DRIVERS_LICENSE|BANK_ACCOUNT|FULL_NAME|MEDICAL_ID|OTHER",
-      "value": "the exact PII value found",
+      "value": "the exact value found",
       "risk_level": "low|medium|high|critical",
-      "confidence": 0.0-1.0
+      "confidence": 0.0-1.0,
+      "note": "why this was flagged or why confidence is low"
     }
   ],
   "overall_risk": "safe|low|medium|high|critical",
-  "recommendation": "brief actionable advice"
+  "recommendation": "explain what was found, what was borderline and why it was or was not flagged"
 }
 Return ONLY the JSON object. No markdown, no explanation, no code blocks.`;
 
@@ -51,6 +59,7 @@ function validateSchema(obj) {
       return { valid: false, error: `Invalid finding: ${JSON.stringify(f)}` };
     }
     if (f.confidence < 0 || f.confidence > 1) return { valid: false, error: "confidence must be 0-1" };
+    // note is optional — no validation needed
   }
   return { valid: true };
 }
@@ -62,9 +71,9 @@ function parseJSONResponse(text) {
   return JSON.parse(clean);
 }
 
-// --- Gemini Flash streaming ---
-async function analyzeWithGemini(text, apiKey, onChunk) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse&key=${apiKey}`;
+// --- Gemini streaming ---
+async function analyzeWithGemini(text, apiKey, onChunk, modelId = "gemini-3.1-flash-lite") {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:streamGenerateContent?alt=sse&key=${apiKey}`;
   const body = {
     system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
     contents: [{ parts: [{ text: `Analyze this text for PII:\n\n${text}` }] }],
@@ -124,11 +133,11 @@ async function analyzeWithGemini(text, apiKey, onChunk) {
   return { text: fullText, latency, inputTokens, outputTokens, cost };
 }
 
-// --- Claude Haiku streaming ---
-async function analyzeWithClaude(text, apiKey, onChunk) {
+// --- Claude streaming ---
+async function analyzeWithClaude(text, apiKey, onChunk, modelId = "claude-haiku-4-5") {
   const url = "https://api.anthropic.com/v1/messages";
   const body = {
-    model: "claude-haiku-4-5",
+    model: modelId,
     max_tokens: 1024,
     system: SYSTEM_PROMPT,
     messages: [{ role: "user", content: `Analyze this text for PII:\n\n${text}` }],
@@ -192,14 +201,24 @@ async function analyzeWithClaude(text, apiKey, onChunk) {
   return { text: fullText, latency, inputTokens, outputTokens, cost };
 }
 
-// --- Main analyze function with retry ---
-async function analyzeWithAI(text, model, apiKey, onChunk) {
+// --- Main analyze function with retry + granular events ---
+// onEvent(event) where event = { type, ...data }
+// event types: start | stream_chunk | stream_done | validating | valid | invalid | retry_start | retry_chunk | retry_done | complete
+async function analyzeWithAI(text, model, apiKey, onEvent, modelId) {
+  const emit = onEvent || (() => {});
   const analyzeFn = model === "gemini" ? analyzeWithGemini : analyzeWithClaude;
+  const DEFAULTS = { gemini: "gemini-3.1-flash-lite", claude: "claude-haiku-4-5" };
+  const resolvedId = modelId || DEFAULTS[model];
+  emit({ type: "start", model: resolvedId });
+
+  const onChunk = (piece, full) => emit({ type: "stream_chunk", piece, full });
 
   // First attempt
-  let result = await analyzeFn(text, apiKey, onChunk);
-  let parsed, validation;
+  let result = await analyzeFn(text, apiKey, onChunk, resolvedId);
+  emit({ type: "stream_done", raw: result.text, latency: result.latency, inputTokens: result.inputTokens, outputTokens: result.outputTokens, cost: result.cost });
 
+  let parsed, validation;
+  emit({ type: "validating" });
   try {
     parsed = parseJSONResponse(result.text);
     validation = validateSchema(parsed);
@@ -207,29 +226,33 @@ async function analyzeWithAI(text, model, apiKey, onChunk) {
     validation = { valid: false, error: `JSON parse error: ${e.message}` };
   }
 
-  // Retry once if invalid
-  if (!validation.valid) {
-    console.warn(`[PII Guardian] Validation failed (${validation.error}), retrying...`);
+  if (validation.valid) {
+    emit({ type: "valid", parsed });
+  } else {
+    emit({ type: "invalid", error: validation.error });
+    // Retry once
+    emit({ type: "retry_start", error: validation.error });
     const retryPrompt = `Your previous response was invalid. Error: ${validation.error}\n\nAnalyze this text for PII and respond with ONLY valid JSON:\n\n${text}`;
-    const retryAnalyzeFn = model === "gemini"
-      ? (t, k, cb) => analyzeWithGemini(t, k, cb)
-      : (t, k, cb) => analyzeWithClaude(t, k, cb);
-
-    result = await retryAnalyzeFn(retryPrompt, apiKey, onChunk);
+    const onRetryChunk = (piece, full) => emit({ type: "retry_chunk", piece, full });
+    result = await analyzeFn(retryPrompt, apiKey, onRetryChunk, resolvedId);
+    emit({ type: "stream_done", raw: result.text, latency: result.latency, inputTokens: result.inputTokens, outputTokens: result.outputTokens, cost: result.cost });
     try {
       parsed = parseJSONResponse(result.text);
       validation = validateSchema(parsed);
     } catch (e) {
-      validation = { valid: false, error: `Retry JSON parse error: ${e.message}` };
+      validation = { valid: false, error: `Retry parse error: ${e.message}` };
     }
+    emit({ type: "retry_done", valid: validation.valid, error: validation.error || null, parsed: validation.valid ? parsed : null });
   }
 
-  return {
+  const finalResult = {
     ...result,
     parsed: validation.valid ? parsed : null,
     valid: validation.valid,
     validationError: validation.error || null,
     model,
-    retried: !validation.valid
+    retried: false,
   };
+  emit({ type: "complete", result: finalResult });
+  return finalResult;
 }
